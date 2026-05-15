@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>珍藏大師 - 您的個人收藏管理專家</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        .wishlist-heart.active {
+            color: #ef4444;
+            fill: #ef4444;
+        }
+        .ping-dot {
+            position: relative;
+            display: inline-flex;
+            height: 8px;
+            width: 8px;
+            border-radius: 9999px;
+            background-color: #10b981;
+        }
+        .ping-dot::after {
+            content: '';
+            position: absolute;
+            display: inline-flex;
+            height: 100%;
+            width: 100%;
+            border-radius: 9999px;
+            background-color: #10b981;
+            opacity: 0.75;
+            animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        @keyframes ping {
+            75%, 100% { transform: scale(2.5); opacity: 0; }
+        }
+        .delete-btn {
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .group:hover .delete-btn {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- 側邊欄導航 -->
+    <div class="flex h-screen overflow-hidden">
+        <aside class="w-64 bg-slate-900 text-white flex-shrink-0 hidden md:flex flex-col shadow-2xl">
+            <div class="p-6">
+                <h1 class="text-2xl font-bold tracking-wider text-blue-400">珍藏大師</h1>
+                <p class="text-xs text-slate-400 mt-1">Collection Master v1.7</p>
+            </div>
+            <nav class="flex-1 px-4 py-4 space-y-2">
+                <button onclick="switchPage('dashboard')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition">
+                    <span class="mr-3">📊</span> 控制面板
+                </button>
+                <button onclick="switchPage('collections')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition">
+                    <span class="mr-3">📂</span> 收藏分類
+                </button>
+                <button onclick="switchPage('wishlist')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition">
+                    <span class="mr-3">❤️</span> 願望清單
+                </button>
+                <button onclick="switchPage('discovery')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition">
+                    <span class="mr-3">✨</span> 發現熱門
+                </button>
+                <button onclick="switchPage('analysis')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition">
+                    <span class="mr-3">📈</span> 價值分析
+                </button>
+            </nav>
+            <div class="p-4 border-t border-slate-800">
+                <button onclick="openModal('addModal')" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg transition shadow-lg">
+                    + 新增收藏
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主內容區域 -->
+        <main class="flex-1 overflow-y-auto p-4 md:p-8">
+            
+            <!-- 1. 控制面板 Dashboard -->
+            <section id="page-dashboard">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800">歡迎回來，收藏家 👋</h2>
+                    <p class="text-slate-500 mt-2" id="stats-summary">讀取數據中...</p>
+                </header>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-sm text-slate-500 mb-1">估計總價值</p>
+                        <h3 class="text-2xl font-bold text-green-600" id="total-value">$0</h3>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-sm text-slate-500 mb-1">本月新增收藏</p>
+                        <h3 class="text-2xl font-bold text-blue-600" id="monthly-count">0 件</h3>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 relative">
+                        <p class="text-sm text-slate-500 mb-1">平均收藏分數</p>
+                        <h3 class="text-2xl font-bold text-orange-500" id="avg-score">0 / 100</h3>
+                        <div class="absolute top-4 right-4 flex items-center space-x-2">
+                            <span class="ping-dot"></span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Auto</span>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-sm text-slate-500 mb-1">願望清單項目</p>
+                        <h3 class="text-2xl font-bold text-pink-500" id="wishlist-count">0</h3>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold">收藏分類資料夾</h3>
+                </div>
+                <div id="category-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <!-- 2. 分類詳情頁面 -->
+            <section id="page-collections" class="hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center">
+                        <button onclick="switchPage('dashboard')" class="mr-4 text-slate-400 hover:text-slate-800 p-2 hover:bg-slate-200 rounded-full transition">←</button>
+                        <h2 class="text-3xl font-bold" id="current-category-name">我的收藏</h2>
+                    </div>
+                </div>
+                <div id="item-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+            </section>
+
+            <!-- 3. 願望清單 -->
+            <section id="page-wishlist" class="hidden">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-pink-500">❤️ 願望清單</h2>
+                    <p class="text-slate-500">收藏品中標註愛心的項目</p>
+                </header>
+                <div id="wishlist-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+            </section>
+
+            <!-- 4. 發現熱門 (推薦功能) -->
+            <section id="page-discovery" class="hidden">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-indigo-600">✨ 發現熱門收藏</h2>
+                    <p class="text-slate-500">基於全球數據的實時熱門收藏推薦</p>
+                </header>
+                <div id="discovery-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- 推薦卡片 -->
+                </div>
+            </section>
+
+            <!-- 5. 價值分析 -->
+            <section id="page-analysis" class="hidden">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold">📈 價值分析</h2>
+                    <p class="text-slate-500">收藏品市價比例與趨勢</p>
+                </header>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h4 class="font-bold mb-4 text-center">各分類價值分佈</h4>
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h4 class="font-bold mb-4 text-center">收藏資產趨勢 (近半年)</h4>
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- 彈窗: 確認刪除 -->
+    <div id="deleteModal" class="fixed inset-0 bg-black/60 hidden z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl">
+            <h3 class="text-xl font-bold text-red-600 mb-2">確認刪除？</h3>
+            <p class="text-slate-500 mb-6">此操作將永久移除此項目，無法復原。</p>
+            <div class="flex justify-end space-x-3">
+                <button onclick="closeModal('deleteModal')" class="px-5 py-2 text-slate-500 hover:bg-slate-100 rounded-lg">取消</button>
+                <button id="confirmDeleteBtn" class="px-5 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 shadow-lg">確認刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗: 新增收藏品 -->
+    <div id="addModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h3 class="text-xl font-bold">新增收藏品</h3>
+                <button onclick="closeModal('addModal')" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-slate-600">收藏品名稱</label>
+                    <input type="text" id="input-name" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-slate-600">分類</label>
+                        <select id="input-category" class="w-full border border-slate-200 rounded-lg p-3 outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-slate-600">新舊程度</label>
+                        <select id="input-condition" class="w-full border border-slate-200 rounded-lg p-3 outline-none">
+                            <option value="全新">全新</option>
+                            <option value="二手">二手</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-slate-600">購入日期</label>
+                        <input type="date" id="input-date" class="w-full border border-slate-200 rounded-lg p-3 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-slate-600">價值 (TWD)</label>
+                        <input type="number" id="input-value" class="w-full border border-slate-200 rounded-lg p-3 outline-none">
+                    </div>
+                </div>
+            </div>
+            <div class="p-6 bg-slate-50 flex justify-end">
+                <button onclick="addItem()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">✨ 智能評分並新增</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗: 新增分類 (已補上叉叉關閉按鈕) -->
+    <div id="categoryModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h3 class="text-xl font-bold">新增分類</h3>
+                <button onclick="closeModal('categoryModal')" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-slate-600">分類名稱</label>
+                    <input type="text" id="input-cat-name" class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-500" placeholder="例如：樂高、球鞋">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-slate-600">選擇代表圖標</label>
+                    <select id="input-cat-icon" class="w-full border border-slate-200 rounded-lg p-3 outline-none">
+                        <option value="🧸">🧸 公仔</option>
+                        <option value="🃏">🃏 卡牌</option>
+                        <option value="🎮">🎮 遊戲</option>
+                        <option value="📦">📦 其他</option>
+                        <option value="👟">👟 球鞋</option>
+                        <option value="⌚">⌚ 鐘錶</option>
+                        <option value="📚">📚 書籍</option>
+                    </select>
+                </div>
+            </div>
+            <div class="p-6 bg-slate-50 flex justify-end">
+                <button onclick="addCategory()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">建立分類</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let collections = [
+            { id: 1, name: "噴火龍 初版閃卡", category: "卡牌", condition: "二手", score: 95, date: "2023-11-15", value: 125000, isWish: true },
+            { id: 2, name: "鋼鐵人 Mark 85", category: "公仔", condition: "全新", score: 88, date: "2024-03-20", value: 15000, isWish: false }
+        ];
+        
+        let categoryData = [
+            { name: "公仔", icon: "🧸" }, { name: "卡牌", icon: "🃏" }, { name: "其他", icon: "📦" }
+        ];
+
+        let hotItems = [
+            { name: "Bearbrick 1000% 梵谷", trend: "+12%", price: "45,000", tag: "熱門公仔" },
+            { name: "比特幣 2024 紀念幣", trend: "+5.4%", price: "3,200", tag: "收藏幣" },
+            { name: "Jordan 1 Retro High", trend: "-2%", price: "18,500", tag: "潮流球鞋" },
+            { name: "遊戲王 25週年禮盒", trend: "+25%", price: "6,800", tag: "限定卡牌" }
+        ];
+
+        let currentViewCategory = "";
+        let categoryChart, trendChart;
+
+        window.onload = () => {
+            renderDashboard();
+            updateCategorySelect();
+            initCharts();
+            document.getElementById('input-date').valueAsDate = new Date();
+        };
+
+        // --- 核心與導航功能 ---
+        function calculateSystemScore(condition, value, category) {
+            let score = 55;
+            if (condition === '全新') score += 25;
+            const sameCategory = collections.filter(i => i.category === category);
+            if (sameCategory.length > 0) {
+                const max = Math.max(...sameCategory.map(i => i.value), value);
+                score += (value / max * 15);
+            }
+            return Math.min(100, Math.round(score + Math.random() * 5));
+        }
+
+        function switchPage(pageId) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('page-' + pageId).classList.remove('hidden');
+            if (pageId === 'dashboard') renderDashboard();
+            if (pageId === 'wishlist') renderWishlist();
+            if (pageId === 'discovery') renderDiscovery();
+            if (pageId === 'analysis') updateAnalysis();
+        }
+
+        // --- 渲染功能 ---
+        function renderDashboard() {
+            const grid = document.getElementById('category-grid');
+            grid.innerHTML = "";
+            const totalVal = collections.reduce((s, i) => s + i.value, 0);
+            document.getElementById('total-value').innerText = `$${totalVal.toLocaleString()}`;
+            const avg = collections.length ? (collections.reduce((s, i) => s + i.score, 0) / collections.length).toFixed(1) : 0;
+            document.getElementById('avg-score').innerText = `${avg} / 100`;
+            document.getElementById('wishlist-count').innerText = collections.filter(i => i.isWish).length;
+            
+            // 新增分類按鈕
+            const addBtn = document.createElement('div');
+            addBtn.className = "add-card-dash rounded-2xl flex flex-col items-center justify-center p-6 cursor-pointer min-h-[140px]";
+            addBtn.onclick = () => openModal('categoryModal');
+            addBtn.innerHTML = `<div class="text-3xl text-slate-300">+</div><div class="text-slate-400 text-xs mt-1">建立新分類</div>`;
+            grid.appendChild(addBtn);
+
+            categoryData.forEach(cat => {
+                const count = collections.filter(i => i.category === cat.name).length;
+                const div = document.createElement('div');
+                div.className = "bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md cursor-pointer group transition relative";
+                div.onclick = () => openCategory(cat.name);
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-xl">${cat.icon}</div>
+                        <span class="text-[10px] font-bold text-slate-400">${count} ITEMS</span>
+                    </div>
+                    <h4 class="font-bold">${cat.name}</h4>
+                    <button onclick="handleDeleteCategory('${cat.name}'); event.stopPropagation();" class="delete-btn absolute bottom-4 right-4 text-slate-300 hover:text-red-500 transition p-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                `;
+                grid.appendChild(div);
+            });
+            document.getElementById('stats-summary').innerText = `目前共計 ${collections.length} 件收藏，系統已自動評分完成`;
+        }
+
+        function renderDiscovery() {
+            const grid = document.getElementById('discovery-grid');
+            grid.innerHTML = "";
+            hotItems.forEach(item => {
+                const isPositive = item.trend.startsWith('+');
+                const card = document.createElement('div');
+                card.className = "bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:scale-[1.02] transition duration-300 relative overflow-hidden";
+                card.innerHTML = `
+                    <div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50 rounded-full opacity-50"></div>
+                    <div class="relative">
+                        <span class="px-2 py-1 bg-indigo-100 text-indigo-600 text-[10px] font-bold rounded-md uppercase tracking-tight">${item.tag}</span>
+                        <h4 class="text-lg font-bold mt-2 text-slate-800">${item.name}</h4>
+                        <div class="flex items-end justify-between mt-6">
+                            <div>
+                                <p class="text-xs text-slate-400">當前均價 (TWD)</p>
+                                <p class="text-xl font-black text-slate-700">$${item.price}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[10px] font-bold ${isPositive ? 'text-green-500' : 'text-red-400'}">${item.trend} 24H</p>
+                                <button onclick="addToWishlistFromDiscovery('${item.name}')" class="mt-2 text-indigo-500 hover:text-indigo-700 text-sm font-bold flex items-center">
+                                    + 加入願望
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function createItemCard(item) {
+            const card = document.createElement('div');
+            card.className = "bg-white rounded-2xl border border-slate-100 overflow-hidden h-[240px] flex flex-col relative group";
+            card.innerHTML = `
+                <div class="h-24 bg-slate-50 flex items-center justify-center text-2xl">${getCategoryIcon(item.category)}</div>
+                
+                <div class="absolute top-2 right-2 flex flex-col space-y-2 opacity-0 group-hover:opacity-100 transition duration-200 z-20">
+                     <button onclick="handleDeleteItem(${item.id}); event.stopPropagation();" class="w-8 h-8 bg-white/90 text-red-500 rounded-full flex items-center justify-center shadow-sm hover:bg-red-50 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                    <button onclick="toggleWish(${item.id}); event.stopPropagation();" class="w-8 h-8 bg-white/90 rounded-full flex items-center justify-center shadow-sm hover:scale-110 transition">
+                        <svg class="w-5 h-5 wishlist-heart ${item.isWish ? 'active' : 'text-slate-300'}" fill="${item.isWish?'currentColor':'none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                    </button>
+                </div>
+
+                <div class="p-4 flex-1 flex flex-col justify-between">
+                    <div><h5 class="font-bold text-sm truncate">${item.name}</h5><p class="text-[10px] text-slate-400">${item.date} · ${item.condition}</p></div>
+                    <div class="flex justify-between items-end border-t border-slate-50 pt-3">
+                        <div><div class="text-[9px] text-slate-300 font-bold uppercase">✨ Score</div><div class="text-lg font-black text-orange-500">${item.score}</div></div>
+                        <div class="text-right font-bold text-slate-700">$${item.value.toLocaleString()}</div>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        // --- 互動與刪除邏輯 ---
+        function handleDeleteItem(id) {
+            openModal('deleteModal');
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                collections = collections.filter(i => i.id !== id);
+                closeModal('deleteModal');
+                if (currentViewCategory) renderItems(currentViewCategory);
+                renderDashboard();
+            };
+        }
+
+        function handleDeleteCategory(catName) {
+            openModal('deleteModal');
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                collections = collections.filter(i => i.category !== catName);
+                categoryData = categoryData.filter(c => c.name !== catName);
+                closeModal('deleteModal');
+                renderDashboard();
+                updateCategorySelect();
+            };
+        }
+
+        function addToWishlistFromDiscovery(itemName) {
+            const exists = collections.find(c => c.name === itemName);
+            if (!exists) {
+                collections.push({
+                    id: Date.now(), name: itemName, category: "其他", condition: "全新", score: 100, date: new Date().toISOString().split('T')[0], value: 0, isWish: true
+                });
+            }
+            switchPage('wishlist');
+        }
+
+        function toggleWish(id) {
+            const item = collections.find(i => i.id === id);
+            if (item) {
+                item.isWish = !item.isWish;
+                if (!document.getElementById('page-collections').classList.contains('hidden')) renderItems(currentViewCategory);
+                if (!document.getElementById('page-wishlist').classList.contains('hidden')) renderWishlist();
+                renderDashboard();
+            }
+        }
+
+        function openCategory(name) {
+            currentViewCategory = name;
+            document.getElementById('current-category-name').innerText = name;
+            renderItems(name);
+            switchPage('collections');
+        }
+
+        function renderItems(name) {
+            const grid = document.getElementById('item-grid');
+            grid.innerHTML = "";
+            collections.filter(i => i.category === name).forEach(item => {
+                grid.appendChild(createItemCard(item));
+            });
+        }
+
+        function renderWishlist() {
+            const grid = document.getElementById('wishlist-grid');
+            grid.innerHTML = "";
+            const wishes = collections.filter(i => i.isWish);
+            if (!wishes.length) {
+                grid.innerHTML = `<p class="col-span-full text-center py-20 text-slate-400">願望清單目前空空如也</p>`;
+            } else {
+                wishes.forEach(item => grid.appendChild(createItemCard(item)));
+            }
+        }
+
+        // --- 輔助功能與圖表 ---
+        function initCharts() {
+            const ctx1 = document.getElementById('categoryChart').getContext('2d');
+            categoryChart = new Chart(ctx1, {
+                type: 'doughnut',
+                data: { labels: [], datasets: [{ data: [], backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#6366f1', '#ec4899', '#8b5cf6', '#06b6d4'] }] },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+            const ctx2 = document.getElementById('trendChart').getContext('2d');
+            trendChart = new Chart(ctx2, {
+                type: 'line',
+                data: { labels: ['11月','12月','1月','2月','3月','4月'], datasets: [{ label: '資產總值', data: [110000, 115000, 125000, 130000, 140000, 140000], borderColor: '#3b82f6', tension: 0.4 }] },
+                options: { responsive: true }
+            });
+        }
+
+        function updateAnalysis() {
+            categoryChart.data.labels = categoryData.map(c => c.name);
+            categoryChart.data.datasets[0].data = categoryData.map(c => collections.filter(i => i.category === c.name).reduce((s, i) => s + i.value, 0));
+            categoryChart.update();
+        }
+
+        function addItem() {
+            const name = document.getElementById('input-name').value;
+            const val = parseInt(document.getElementById('input-value').value);
+            if (!name || isNaN(val)) return;
+            const cat = document.getElementById('input-category').value;
+            const cond = document.getElementById('input-condition').value;
+            const date = document.getElementById('input-date').value;
+            collections.push({ id: Date.now(), name, category: cat, condition: cond, score: calculateSystemScore(cond, val, cat), date, value: val, isWish: false });
+            closeModal('addModal');
+            // 清空輸入
+            document.getElementById('input-name').value = "";
+            document.getElementById('input-value').value = "";
+            renderDashboard();
+            if (currentViewCategory) renderItems(currentViewCategory);
+        }
+
+        function addCategory() {
+            const n = document.getElementById('input-cat-name').value;
+            if (!n) return;
+            categoryData.push({ name: n, icon: document.getElementById('input-cat-icon').value });
+            document.getElementById('input-cat-name').value = "";
+            closeModal('categoryModal');
+            renderDashboard(); 
+            updateCategorySelect();
+        }
+
+        function updateCategorySelect() {
+            const s = document.getElementById('input-category');
+            s.innerHTML = "";
+            categoryData.forEach(c => s.innerHTML += `<option value="${c.name}">${c.name}</option>`);
+        }
+        
+        function getCategoryIcon(n) { return categoryData.find(c => c.name === n)?.icon || "📦"; }
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    </script>
+</body>
+</html>
